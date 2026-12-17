@@ -1205,6 +1205,10 @@ def _is_lc_usage_metadata(obj: Mapping[str, Any]) -> TypeGuard[UsageMetadata]:
     )
 
 
+# keys of langchain_core's InputTokenDetails that split cache writes by cache TTL
+_CACHE_CREATION_BY_TTL_KEYS = ("ephemeral_5m_input_tokens", "ephemeral_1h_input_tokens")
+
+
 def _token_counts_from_lc_usage_metadata(obj: UsageMetadata) -> Iterator[Tuple[str, int]]:
     input_tokens = obj["input_tokens"]
     output_tokens = obj["output_tokens"]
@@ -1224,6 +1228,14 @@ def _token_counts_from_lc_usage_metadata(obj: UsageMetadata) -> Iterator[Tuple[s
             input_cache_creation = input_token_details["cache_creation"]
         if "cache_read" in input_token_details:
             input_cache_read = input_token_details["cache_read"]
+        if not input_cache_creation:
+            # langchain-anthropic reports cache writes split by cache TTL and then sets
+            # cache_creation to 0, so that the generic count is not added twice
+            input_cache_creation = sum(
+                count
+                for key, count in input_token_details.items()
+                if key in _CACHE_CREATION_BY_TTL_KEYS and isinstance(count, int)
+            )
 
     if "output_token_details" in obj:
         output_token_details = obj["output_token_details"]

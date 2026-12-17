@@ -63,6 +63,69 @@ from openinference.semconv.trace import SpanAttributes
             id="bedrock_invokemodel",
         ),
         pytest.param(
+            # langchain-anthropic with a cache write split by TTL: cache_creation is 0
+            # and the write is reported under the ephemeral_* keys
+            {
+                "input_tokens": 1515,
+                "output_tokens": 20,
+                "total_tokens": 1535,
+                "input_token_details": {
+                    "cache_read": 0,
+                    "cache_creation": 0,
+                    "ephemeral_5m_input_tokens": 1000,
+                    "ephemeral_1h_input_tokens": 500,
+                },
+            },
+            {
+                SpanAttributes.LLM_TOKEN_COUNT_PROMPT: 1515,
+                SpanAttributes.LLM_TOKEN_COUNT_COMPLETION: 20,
+                SpanAttributes.LLM_TOKEN_COUNT_TOTAL: 1535,
+                SpanAttributes.LLM_TOKEN_COUNT_PROMPT_DETAILS_CACHE_WRITE: 1500,
+            },
+            True,
+            id="anthropic_cache_write_by_ttl",
+        ),
+        pytest.param(
+            {
+                "input_tokens": 1015,
+                "output_tokens": 20,
+                "total_tokens": 1035,
+                "input_token_details": {
+                    "cache_read": 10,
+                    "ephemeral_5m_input_tokens": 1000,
+                },
+            },
+            {
+                SpanAttributes.LLM_TOKEN_COUNT_PROMPT: 1015,
+                SpanAttributes.LLM_TOKEN_COUNT_COMPLETION: 20,
+                SpanAttributes.LLM_TOKEN_COUNT_TOTAL: 1035,
+                SpanAttributes.LLM_TOKEN_COUNT_PROMPT_DETAILS_CACHE_WRITE: 1000,
+                SpanAttributes.LLM_TOKEN_COUNT_PROMPT_DETAILS_CACHE_READ: 10,
+            },
+            True,
+            id="anthropic_cache_write_by_ttl_without_cache_creation_key",
+        ),
+        pytest.param(
+            # a non-zero cache_creation is used as is, never added to the TTL split
+            {
+                "input_tokens": 1015,
+                "output_tokens": 20,
+                "total_tokens": 1035,
+                "input_token_details": {
+                    "cache_creation": 1000,
+                    "ephemeral_5m_input_tokens": 1000,
+                },
+            },
+            {
+                SpanAttributes.LLM_TOKEN_COUNT_PROMPT: 1015,
+                SpanAttributes.LLM_TOKEN_COUNT_COMPLETION: 20,
+                SpanAttributes.LLM_TOKEN_COUNT_TOTAL: 1035,
+                SpanAttributes.LLM_TOKEN_COUNT_PROMPT_DETAILS_CACHE_WRITE: 1000,
+            },
+            True,
+            id="cache_creation_not_added_to_ttl_split",
+        ),
+        pytest.param(
             {
                 "input_tokens": 10,
                 "output_tokens": 20,
